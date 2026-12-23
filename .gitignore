@@ -1,0 +1,18 @@
+node_modules/
+models/
+workspace-*.json*
+*.log
+.env*
+*.tmp
+*.part
+test-output/
+.DS_Store
+Thumbs.db
+# Local experiments and obsolete previews
+chunk.ps1
+smoke.cjs
+test.cjs
+preview.png
+form.png
+icons.cjs
+prepare-repo.cjs

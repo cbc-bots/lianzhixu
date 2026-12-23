@@ -1,0 +1,29 @@
+{
+  "name": "lianzhixu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "联智续 · 物联网客户续约风险预警与跟进工作台",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node service.cjs",
+    "models": "node download-models.cjs",
+    "test": "node run-tests.cjs",
+    "test:full": "node run-tests.cjs full"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.162",
+    "playwright-core": "^1.62.1",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/win32-x64": "^4.1.0",
+    "@node-llama-cpp/win-x64": "^3.22.5",
+    "exceljs": "^4.4.0",
+    "node-llama-cpp": "^3.22.5",
+    "qrcode": "^1.5.4",
+    "sherpa-onnx-node": "^2.0.4",
+    "sherpa-onnx-win-x64": "^2.0.4"
+  }
+}
