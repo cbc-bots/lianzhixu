@@ -490,7 +490,7 @@ function go(p, t = 0) {
 function render() {
   const mobile = matchMedia("(max-width:780px)").matches;
   const createButton = btn("新建监测", "create(0)", "plus", "primary");
-  $("#mobileCreate").innerHTML = mobile ? createButton : "";
+  $("#mobileCreate").innerHTML = createButton;
   main.dataset.page = page;
   const previous = $(".scroll")?.scrollTop || 0;
   $("nav").innerHTML = ["风险工作台", "客户画像", "跟进记录"]
@@ -505,23 +505,23 @@ function render() {
     .join("");
   let open = items.filter((a) => a.status !== 2 && calc(a).risk);
   main.innerHTML =
-    '<div class="head row"><div><h1>' +
-    ["风险工作台", "客户画像", "跟进记录"][page] +
-    "</h1><p><span class=day>2026 年 12 月 23 日　·　</span>" +
-    (page === 0
-      ? "监测 " +
-        items.length +
-        " 项业务，<b class=danger>" +
-        open.filter((a) => !calc(a).p).length +
-        " 项</b>需今天介入"
-      : page === 1
-        ? "共 " +
-          new Set(items.map((a) => a.name)).size +
-          " 家客户，按业务展示风险依据"
-        : "双端共享 · 共 " + data.logs.length + " 条处置记录") +
-    "</p></div><div class=actions>" +
-    (mobile ? "" : createButton) +
-    "</div></div>" +
+    (!mobile && page === 0
+      ? ""
+      : '<div class="head row"><div><h1>' +
+        ["风险工作台", "客户画像", "跟进记录"][page] +
+        "</h1><p><span class=day>2026 年 12 月 23 日　·　</span>" +
+        (page === 0
+          ? "监测 " +
+            items.length +
+            " 项业务，<b class=danger>" +
+            open.filter((a) => !calc(a).p).length +
+            " 项</b>需今天介入"
+          : page === 1
+            ? "共 " +
+              new Set(items.map((a) => a.name)).size +
+              " 家客户，按业务展示金额与处理期限"
+            : "双端共享 · 共 " + data.logs.length + " 条处置记录") +
+        "</p></div></div>") +
     (page === 0 ? hero() : "") +
     (mobile && page === 0
       ? ""
@@ -564,8 +564,39 @@ function render() {
           '" oninput="query=this.value;rows()"></div></div><div class=scroll></div></section>');
   if ($(".scroll")) {
     rows();
-    if (mobile) $(".scroll").scrollTop = previous;
+    if (mobile || page === 1) $(".scroll").scrollTop = previous;
   }
+}
+// 演示合同金额、开始日期与超额费用分开保存，兼容已存的七条样例。
+const sampleTerms = [
+  [32000, "2026-12-01"],
+  [8600, "2026-11-26"],
+  [1200000, "2026-10-12"],
+  [1500, "2026-12-06"],
+  [126000, "2026-01-05"],
+  [210000, "2026-11-03"],
+  [6400, "2026-12-01"],
+];
+function terms(a) {
+  const [amount, start] = sampleTerms[a.id] || [];
+  const value = a.businessAmount === undefined ? amount : a.businessAmount;
+  const begin = a.startDate === undefined ? start : a.startDate;
+  const days = a.k === 0 ? Math.min(a.days, calc(a).time) : a.days;
+  const deadline = new Date(Date.UTC(2026, 11, 23 + days))
+    .toISOString()
+    .slice(0, 10);
+  return {
+    amount:
+      value == null || value === ""
+        ? "待确认"
+        : "¥" +
+          Number(value).toLocaleString("zh-CN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+    begin: begin || "待确认",
+    deadline,
+  };
 }
 function rows() {
   let list = items.filter(
@@ -581,10 +612,10 @@ function rows() {
     ? [
         "客户名称",
         "业务",
-        "活跃连接环比",
-        "未结投诉",
-        "续约窗口",
-        "流失评分",
+        "业务金额",
+        "业务开始日期",
+        "处理截止日期",
+        "紧急度",
         "操作",
       ]
     : [
@@ -602,15 +633,16 @@ function rows() {
     "</tr></thead><tbody>" +
     list
       .map((a) => {
-        let { result, when, score, desc } = calc(a);
+        let { result, when, desc } = calc(a);
+        const contract = page ? terms(a) : null;
         let cells = page
           ? [
               identity(a),
               esc(a.title),
-              score === null ? "—" : -a.drop + "%",
-              a.tickets ?? "—",
-              a.renew ? a.renew + " 天后" : "—",
-              score === null ? "资料不足" : score + " / 100",
+              contract.amount,
+              esc(contract.begin),
+              contract.deadline,
+              badge(a),
             ]
           : [
               identity(a),
@@ -645,97 +677,139 @@ function modal(title, html) {
   dlg.showModal();
   dlg.scrollTop = 0;
 }
-function simulation(a) {
-  if (a.k === 2 || !calc(a).risk) return "";
-  let target = Math.ceil(
-    a.k ? (a.max - a.used) / a.days - a.rate : a.used + a.days * a.rate - a.max,
-  );
-  if (target <= 0) return "";
-  return (
-    '<div class="box sim"><h3 style="margin:0">方案试算 <small>不改变监测数据</small></h3><div class=row><span>' +
-    (a.k ? "每日多完成" : "追加额度") +
-    '</span><b id=amount></b></div><input aria-label="调整方案" type=range min=0 max="' +
-    Math.ceil(target * 1.5) +
-    '" value="0" oninput="simulate(' +
-    a.id +
-    ',this.value)"><div id=effect></div>' +
-    btn(
-      "试算最低所需增量 · " + num(target) + " " + esc(a.u),
-      "simulate(" + a.id + "," + target + ")",
-      "",
-      "link",
-    ) +
-    "</div>"
-  );
-}
-function simulate(id, delta) {
-  let a = items.find((x) => x.id === id),
-    n = +delta,
-    rest = a.max - a.used - a.days * a.rate + (a.k ? -n * a.days : n);
-  $(".sim input").value = n;
-  $("#amount").textContent = num(n) + " " + a.u;
-  $("#effect").textContent = a.k
-    ? rest <= 0
-      ? "预计按期达标"
-      : "预计还差 " + num(rest) + " " + a.u
-    : rest >= 0
-      ? "预计周期末剩余 " + num(rest) + " " + a.u
-      : "预计仍超出 " + num(-rest) + " " + a.u;
+const examplePrices = [4, 8600, 12, 0.04, 126000, 35, 4];
+function priceOf(a) {
+  if (a.price !== undefined) return a.price;
+  const original = seed.find((x) => x.id === a.id);
+  return original && original.k === a.k && original.u === a.u
+    ? examplePrices[a.id]
+    : null;
 }
 function detail(id) {
-  let a = items.find((a) => a.id === id),
-    { score, why, result, when, risk } = calc(a);
-  let tip = !risk
-    ? "按计划观察，定期更新进度。"
-    : [
-        "请确认近期用量变化是否来自新增设备或集中任务，再讨论临时补充额度或长期扩容。",
-        "请确认交付计划是否变化，是否需要协调技术支持或申请延期。",
-        "请确认是否继续使用这项服务，以及续订流程还有哪些环节未完成。",
-      ][a.k];
+  const a = items.find((x) => x.id === id);
+  const { k, used, max, rate, days } = a,
+    unit = esc(a.u),
+    { time, risk } = calc(a);
+  const amount = (n) => num(n) + " " + unit;
+  const price = priceOf(a);
+  const money = (n) =>
+    "¥" +
+    n.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    });
+  const day = (n) => {
+    const d = new Date(2026, 11, 23 + n);
+    return (
+      d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"
+    );
+  };
+  const remaining = Math.max(0, max - used),
+    end = used + days * rate;
+  const gap = Math.max(0, k === 1 ? max - end : end - max);
+  const progress = k === 1,
+    expiry = k === 2;
+  const label = expiry
+    ? "续订状态待确认"
+    : progress
+      ? gap
+        ? "预计到期仍差 " + amount(gap)
+        : "预计可按期完成"
+      : used >= max
+        ? "额度已用尽"
+        : risk
+          ? "预计 " + time + " 天后耗尽"
+          : "预计本期额度充足";
+  const explanation = expiry
+    ? "若到期前未完成续订，服务可能中断。"
+    : progress
+      ? "按日均完成 " +
+        amount(rate) +
+        " 计算，到期预计完成 " +
+        amount(Math.min(max, end)) +
+        "。"
+      : "按日均使用 " +
+        amount(rate) +
+        " 计算，期末预计" +
+        (gap ? "超出 " + amount(gap) : "剩余 " + amount(max - end)) +
+        "。";
+  const fact = (name, value) =>
+    "<div><dt>" + name + "</dt><dd>" + value + "</dd></div>";
+  const dates =
+    fact(
+      expiry ? "业务到期日" : progress ? "完成期限" : "账期结束",
+      day(days) + " · 剩 " + days + " 天",
+    ) +
+    (expiry
+      ? fact("提前提醒", days <= a.lead ? "已进入提醒期" : day(days - a.lead))
+      : !progress && risk
+        ? fact("预计耗尽日", time ? day(time) : "已达上限")
+        : "");
+  const financial = expiry
+    ? fact("续订金额", price == null ? "待确认" : money(price))
+    : fact(
+        progress ? "采购单价" : "超额单价",
+        price == null ? "待确认" : money(price) + " / " + unit,
+      ) +
+      fact(
+        progress ? "未完成部分对应金额" : "预计超额费用",
+        gap === 0 ? money(0) : price == null ? "待确认" : money(gap * price),
+      );
+  const note =
+    (price != null && a.price === undefined ? "模拟价格" : "") +
+    (progress && gap && price != null
+      ? " · 按预计缺口计算，不代表实际损失"
+      : "");
   modal(
     "研判详情",
-    '<div class="row box">' +
+    '<div class="brief"><div class="row owner">' +
       identity(a) +
       badge(a) +
-      "</div><h3>" +
+      "</div>" +
+      '<div class="outlook ' +
+      (risk ? "warn" : "") +
+      '"><small>' +
       esc(a.title) +
-      " · " +
-      esc(result) +
-      " · " +
-      when +
+      "</small><h3>" +
+      label +
       "</h3><p>" +
-      esc(why) +
-      " 预留处理时间 " +
-      a.lead +
-      " 天。</p>" +
-      simulation(a) +
-      "<h3>续约画像　" +
-      (score === null ? "资料不足" : score + " / 100") +
-      "</h3><p>" +
-      (score === null
-        ? "缺少连接、投诉或合同记录，暂不评分。"
-        : "活跃连接环比 " +
-          -a.drop +
-          "%，未结投诉 " +
-          a.tickets +
-          " 件，距续约 " +
-          a.renew +
-          " 天。<br><small>演示分值，非概率。基础 10 分，连接每下降 1% 加 2 分，每件投诉加 10 分，30 天内续约加 20 分，最高 100 分。</small>") +
-      '</p><div class=box><h3 class=blue style="margin:0">' +
-      icon("sparkles") +
-      " 沟通建议 · 规则生成</h3>" +
-      esc(a.note) +
-      " " +
-      tip +
-      '</div><h3>记录跟进</h3><textarea id=feedback placeholder="填写核实情况或下一步计划"></textarea><div class=actions>' +
+      explanation +
+      "</p></div>" +
+      (expiry
+        ? ""
+        : '<div class="row usage"><span>' +
+          (progress ? "已完成" : "已用") +
+          " <b>" +
+          num(used) +
+          "</b> / " +
+          amount(max) +
+          "</span><b>" +
+          num((used / max) * 100) +
+          '%</b></div><div class=meter><i style="width:' +
+          Math.min(100, (used / max) * 100) +
+          '%"></i></div>') +
+      "<dl>" +
+      (expiry
+        ? fact(
+            "当前情况",
+            a.id === 1 ? "自动续订未开启，审批未完成" : "续订结果待核实",
+          )
+        : fact(progress ? "待完成" : "剩余额度", amount(remaining))) +
+      dates +
+      "</dl>" +
+      "<dl class=cost>" +
+      financial +
+      "</dl>" +
+      (note
+        ? "<small class=priceNote>" + note.replace(/^ · /, "") + "</small>"
+        : "") +
+      "<footer>" +
       btn("更新数据", "create(0," + id + ")", "pencil") +
-      "<select id=state><option value=1>跟进中</option><option value=2>已处理</option><option value=0>待跟进</option></select>" +
-      btn("保存跟进", "follow(" + id + ")", "check", "primary") +
-      "</div>",
+      btn("记录跟进", "quick(" + id + ")", "message-square-text", "primary") +
+      "</footer></div>",
   );
-  if ($(".sim")) simulate(id, 0);
-  if (a.status === 2) $("#state").value = 2;
 }
+
 function follow(id) {
   if (writing) return;
   let a = items.find((a) => a.id === id),
@@ -838,10 +912,12 @@ function field(key, label, min) {
 }
 function switchKind() {
   collect();
+  draft.price = null;
   fields();
 }
 function fields() {
   let k = +draft.k;
+  const [amount, start] = sampleTerms[draft.id] || [];
   $("#numbers").innerHTML =
     (k === 2
       ? ""
@@ -849,7 +925,22 @@ function fields() {
         field("used", k ? "已完成" : "已使用", 0) +
         field("rate", k ? "日均完成" : "日均消耗", 0) +
         field("u", "计量单位")) +
-    field("days", k === 2 ? "距离到期（天）" : "周期剩余（天）", 1);
+    field("days", k === 2 ? "距离到期（天）" : "周期剩余（天）", 1) +
+    "<label>" +
+    ["超额单价（元 / 单位）", "采购单价（元 / 单位）", "续订金额（元）"][k] +
+    '<input id=price type=number min=0 max=1000000000000 step=0.0001 placeholder="' +
+    (draft.price === undefined && priceOf(draft) != null
+      ? "模拟 " + priceOf(draft) + "，可填实际价格"
+      : "选填，未填为待确认") +
+    '" value="' +
+    esc(draft.price) +
+    '"></label>' +
+    '<label>业务金额（元）<input id="businessAmount" type="number" min="0" step="0.01" max="1000000000000" placeholder="选填" value="' +
+    esc(draft.businessAmount === undefined ? amount : draft.businessAmount) +
+    '"></label>' +
+    '<label>业务开始日期<input id="startDate" type="date" value="' +
+    esc(draft.startDate === undefined ? start : draft.startDate) +
+    '"></label>';
   preview();
 }
 function collect() {
@@ -859,26 +950,33 @@ function collect() {
     "k",
     "lead",
     "days",
+    "price",
+    "businessAmount",
+    "startDate",
     "max",
     "used",
     "rate",
     "u",
   ]) {
     let el = $("#" + key);
-    if (el) draft[key] = el.value.trim();
+    if (el && !(key === "price" && !el.value && draft.price === undefined))
+      draft[key] = el.value.trim();
   }
 }
 function values() {
   collect();
   let a = { ...draft };
   for (let k of ["k", "days", "rate", "used", "max", "lead"]) a[k] = +a[k] || 0;
+  if (a.price !== undefined) a.price = a.price === "" ? null : Number(a.price);
+  a.businessAmount = a.businessAmount === "" ? null : Number(a.businessAmount);
   return a;
 }
 function preview() {
-  let a = values(),
-    valid = [...$("#form").querySelectorAll("input")].every(
-      (e) => e.validity.valid && e.value.trim(),
-    );
+  let a = values();
+  $("#startDate").max = a.days > 0 && a.days <= 3650 ? terms(a).deadline : "";
+  let valid = [...$("#form").querySelectorAll("input")].every(
+    (e) => e.validity.valid && (!e.required || e.value.trim()),
+  );
   let b = calc(a);
   $("#preview").innerHTML = valid
     ? "<b>" + esc(b.result) + " · " + b.when + "</b><br>" + esc(b.why)

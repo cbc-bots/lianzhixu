@@ -291,7 +291,8 @@ function cards(list) {
         (a, b) => (a.status === 2) - (b.status === 2) || calc(a).p - calc(b).p,
       )
       .map((a) => {
-        let { result, when, score, desc } = calc(a);
+        let { result, when, desc } = calc(a);
+        const contract = terms(a);
         return (
           "<article><div class=row>" +
           identity(a) +
@@ -303,7 +304,12 @@ function cards(list) {
           "</b><small>" +
           esc(desc) +
           "</small><small>" +
-          (score === null ? "暂无流失评分" : "流失评分 " + score) +
+          "业务金额 " +
+          contract.amount +
+          "</small><small>开始 " +
+          esc(contract.begin) +
+          "</small><small>截止 " +
+          contract.deadline +
           "</small></div><div class=row><small>" +
           statusName[a.status] +
           (a.status === 2 ? "" : " · " + when) +
