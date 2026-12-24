@@ -44,6 +44,12 @@ npm.cmd start
 
 测试使用随机端口及内存数据，不改动正常工作区。前端入口为 `index.html`，预测与研判在 `app.js`，材料处理和同步在 `via.js`，本地服务在 `service.cjs`，模型与 OCR 在 `models.cjs` 和 `ocr.ps1`。
 
+## Android 离线壳
+
+`android/` 目录提供原生 WebView 离线壳源码：不连接电脑时在本机离线记录和跟进，需要协同时扫码连接电脑工作区。APK 与本机编译工具链不入 Git；`build.ps1` 会使用本机 JDK 17、Build-Tools 35、Platform 35 自动完成编译、签名（密钥保存在用户目录、DPAPI 保护口令）与对齐校验。
+
+准备 `.tools/` 工具链后执行 `powershell -ExecutionPolicy Bypass -File android/build.ps1` 即可生成 `android/out/Lianzhixu-0.1.0.apk`，工具链目录结构与离线/扫码验证命令见 [android/README.md](android/README.md)。
+
 ## 第三方组件
 
 文本模型来自 [Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF)，语音模型来自 [SenseVoice ONNX](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)。请遵守各自的模型许可。图标采用 [Lucide](LICENSE-lucide.txt)。FFmpeg、sherpa-onnx、node-llama-cpp、ExcelJS、QRCode 等依赖见 [package.json](package.json)。

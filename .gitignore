@@ -16,3 +16,10 @@ preview.png
 form.png
 icons.cjs
 prepare-repo.cjs
+
+android/.tools/
+android/out/
+*.jks
+*.keystore
+*.apk*
+
